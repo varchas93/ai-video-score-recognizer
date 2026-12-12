@@ -35,6 +35,15 @@ class OCRAdapter(ABC):
     def read_frame(self, frame_bgr: np.ndarray) -> list[OCRBlock]:
         """Extract text blocks with bounding boxes and confidence scores."""
 
+    def recognize_crop(self, crop_bgr: np.ndarray) -> tuple[str, float] | None:
+        """Recognize text in a tightly cropped single-field image."""
+        blocks = self.read_frame(crop_bgr)
+        if not blocks:
+            return None
+        text = " ".join(b.text for b in blocks).strip()
+        conf = sum(b.confidence for b in blocks) / len(blocks)
+        return text, float(conf)
+
 
 class RapidOCRAdapter(OCRAdapter):
     """
@@ -79,6 +88,15 @@ class RapidOCRAdapter(OCRAdapter):
             )
         return blocks
 
+    def recognize_crop(self, crop_bgr: np.ndarray) -> tuple[str, float] | None:
+        rec_out, _ = self._engine.text_rec([crop_bgr])
+        if not rec_out:
+            return None
+        text, conf = str(rec_out[0][0]).strip(), float(rec_out[0][1])
+        if not text:
+            return None
+        return text, conf
+
 
 class PaddleOCRAdapter(OCRAdapter):
     """Optional native PaddleOCR adapter when paddleocr + paddlepaddle are installed."""
@@ -119,6 +137,15 @@ class PaddleOCRAdapter(OCRAdapter):
                 )
             )
         return blocks
+
+    def recognize_crop(self, crop_bgr: np.ndarray) -> tuple[str, float] | None:
+        rec_out, _ = self._engine.text_rec([crop_bgr])
+        if not rec_out:
+            return None
+        text, conf = str(rec_out[0][0]).strip(), float(rec_out[0][1])
+        if not text:
+            return None
+        return text, conf
 
 
 _cached_adapter: OCRAdapter | None = None

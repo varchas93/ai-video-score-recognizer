@@ -145,3 +145,108 @@ class DashboardSummary(BaseModel):
     total_statistics_extracted: int
     total_scoreboard_frames: int
     confidence_breakdown: dict[str, int]
+
+
+# ---------------------------------------------------------------------------
+# PUBG/BGMI Elimination Panel & Supabase Schemas
+# ---------------------------------------------------------------------------
+
+
+class ROIConfig(BaseModel):
+    x: float = Field(default=0.012, ge=0.0, le=0.95)
+    y: float = Field(default=0.040, ge=0.0, le=0.95)
+    w: float = Field(default=0.165, ge=0.05, le=1.0)
+    h: float = Field(default=0.220, ge=0.05, le=1.0)
+
+
+class SupabaseStatusOut(BaseModel):
+    database_connected: bool
+    database_backend: str
+    database_error: str | None
+    storage_configured: bool
+    storage_connected: bool
+    storage_bucket: str
+    storage_error: str | None
+    require_supabase: bool
+
+
+class PlayerObservationOut(BaseModel):
+    id: str
+    observation_id: str
+    video_job_id: str
+    player_name: str
+    individual_eliminations: int | None
+    player_name_confidence: float
+    elimination_confidence: float | None
+    raw_player_text: str
+    needs_review: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ScoreObservationOut(BaseModel):
+    id: str
+    video_job_id: str
+    video_timestamp: float
+    frame_number: int
+    team_name: str | None
+    team_eliminations: int | None
+    panel_detected: bool
+    overall_confidence: float
+    raw_ocr_output: dict
+    cropped_image_path: str | None
+    cropped_image_url: str | None = None
+    created_at: datetime
+    players: list[PlayerObservationOut] = []
+
+    model_config = {"from_attributes": True}
+
+
+class VideoJobOut(BaseModel):
+    id: str
+    video_filename: str
+    storage_path: str | None
+    source_type: str
+    video_duration: float | None
+    video_resolution: str | None
+    processing_status: str
+    progress_pct: float
+    frame_interval_sec: float
+    roi_config: dict
+    total_frames_processed: int
+    total_panels_detected: int
+    duplicate_observations_prevented: int
+    unreadable_player_names_count: int
+    processing_duration_sec: float | None
+    created_at: datetime
+    completed_at: datetime | None
+    error_message: str | None
+    total_player_records: int = 0
+
+    model_config = {"from_attributes": True}
+
+
+class RecognitionLogOut(BaseModel):
+    id: str
+    video_job_id: str
+    frame_number: int | None
+    video_timestamp: float | None
+    processing_status: str
+    error_details: str | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class JobPerformanceSummary(BaseModel):
+    video_job_id: str
+    video_filename: str
+    processing_status: str
+    total_frames_processed: int
+    total_panels_detected: int
+    total_player_records_extracted: int
+    unreadable_player_names: int
+    duplicate_observations_prevented: int
+    processing_duration_sec: float | None
+    unique_players: list[str]

@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.database import init_db
 from app.pipeline.processor import broadcaster
-from app.routers import dashboard, statistics, videos
+from app.routers import dashboard, elim_jobs, statistics, videos
 
 
 @asynccontextmanager
@@ -37,6 +37,7 @@ app.mount("/media/frames", StaticFiles(directory=str(settings.frames_dir)), name
 app.include_router(dashboard.router)
 app.include_router(videos.router)
 app.include_router(statistics.router)
+app.include_router(elim_jobs.router)
 
 
 @app.get("/api/health")

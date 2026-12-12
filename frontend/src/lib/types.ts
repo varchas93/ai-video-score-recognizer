@@ -117,3 +117,93 @@ export interface ProcessingLogItem {
   message: string;
   created_at: string;
 }
+
+export interface SupabaseStatus {
+  database_connected: boolean;
+  database_backend: string;
+  database_error: string | null;
+  storage_configured: boolean;
+  storage_connected: boolean;
+  storage_bucket: string;
+  storage_error: string | null;
+  require_supabase: boolean;
+}
+
+export interface PlayerObservation {
+  id: string;
+  observation_id: string;
+  video_job_id: string;
+  player_name: string;
+  individual_eliminations: number | null;
+  player_name_confidence: number;
+  elimination_confidence: number | null;
+  raw_player_text: string;
+  needs_review: boolean;
+  created_at: string;
+}
+
+export interface ScoreObservation {
+  id: string;
+  video_job_id: string;
+  video_timestamp: number;
+  frame_number: number;
+  team_name: string | null;
+  team_eliminations: number | null;
+  panel_detected: boolean;
+  overall_confidence: number;
+  raw_ocr_output: {
+    engine?: string;
+    visual_confidence?: number;
+    raw_lines?: string[];
+    [key: string]: unknown;
+  };
+  cropped_image_path: string | null;
+  cropped_image_url: string | null;
+  created_at: string;
+  players: PlayerObservation[];
+}
+
+export interface VideoJob {
+  id: string;
+  video_filename: string;
+  storage_path: string | null;
+  source_type: string;
+  video_duration: number | null;
+  video_resolution: string | null;
+  processing_status: string;
+  progress_pct: number;
+  frame_interval_sec: number;
+  roi_config: { x: number; y: number; w: number; h: number };
+  total_frames_processed: number;
+  total_panels_detected: number;
+  duplicate_observations_prevented: number;
+  unreadable_player_names_count: number;
+  processing_duration_sec: number | null;
+  created_at: string;
+  completed_at: string | null;
+  error_message: string | null;
+  total_player_records: number;
+}
+
+export interface JobPerformanceSummary {
+  video_job_id: string;
+  video_filename: string;
+  processing_status: string;
+  total_frames_processed: number;
+  total_panels_detected: number;
+  total_player_records_extracted: number;
+  unreadable_player_names: number;
+  duplicate_observations_prevented: number;
+  processing_duration_sec: number | null;
+  unique_players: string[];
+}
+
+export interface ElimRecognitionLog {
+  id: string;
+  video_job_id: string;
+  frame_number: number | null;
+  video_timestamp: number | null;
+  processing_status: string;
+  error_details: string | null;
+  created_at: string;
+}

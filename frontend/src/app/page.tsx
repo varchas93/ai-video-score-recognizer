@@ -1,19 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { LayoutDashboard, Film, MonitorPlay, Trophy, History, Crosshair } from "lucide-react";
+import { LayoutDashboard, Film, MonitorPlay, Trophy, History, Crosshair, Target } from "lucide-react";
 import { api, WS_BASE } from "@/lib/api";
 import type { DashboardSummary, VideoSource } from "@/lib/types";
+import { EliminationPanelTab } from "@/components/EliminationPanelTab";
 import { OverviewTab } from "@/components/OverviewTab";
 import { VideoManagerTab } from "@/components/VideoManagerTab";
 import { RecognitionMonitorTab } from "@/components/RecognitionMonitorTab";
 import { PlayerStatisticsTab } from "@/components/PlayerStatisticsTab";
 import { RecognitionHistoryTab } from "@/components/RecognitionHistoryTab";
 
-type TabId = "overview" | "videos" | "monitor" | "statistics" | "history";
+type TabId = "elim" | "overview" | "videos" | "monitor" | "statistics" | "history";
 
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [activeTab, setActiveTab] = useState<TabId>("elim");
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [videos, setVideos] = useState<VideoSource[]>([]);
   const [selectedVideoId, setSelectedVideoId] = useState<number | null>(null);
@@ -69,6 +70,7 @@ export default function HomePage() {
   }
 
   const tabs: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
+    { id: "elim", label: "Elimination Panel", icon: Target },
     { id: "overview", label: "Dashboard", icon: LayoutDashboard },
     { id: "videos", label: "Video Manager", icon: Film },
     { id: "monitor", label: "Recognition Monitor", icon: MonitorPlay },
@@ -118,6 +120,7 @@ export default function HomePage() {
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-8">
+        {activeTab === "elim" && <EliminationPanelTab />}
         {activeTab === "overview" && (
           <OverviewTab
             summary={summary}

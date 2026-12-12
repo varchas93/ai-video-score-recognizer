@@ -1,10 +1,15 @@
 import type {
   DashboardSummary,
+  ElimRecognitionLog,
   ExtractedFrame,
+  JobPerformanceSummary,
   OCRResult,
   PlayerStatistic,
   ProcessingLogItem,
   RecognitionHistoryItem,
+  ScoreObservation,
+  SupabaseStatus,
+  VideoJob,
   VideoSource,
 } from "./types";
 
@@ -122,5 +127,40 @@ export const api = {
       }
     });
     return `${API_BASE}/api/statistics/export?${qs.toString()}`;
+  },
+  getSupabaseStatus: () => request<SupabaseStatus>("/api/elim/supabase-status"),
+  uploadElimClip: async (formData: FormData): Promise<VideoJob> => {
+    const res = await fetch(`${API_BASE}/api/elim/jobs/upload`, {
+      method: "POST",
+      body: formData,
+    });
+    if (!res.ok) {
+      throw new Error(await res.text());
+    }
+    return res.json() as Promise<VideoJob>;
+  },
+  runElimDemoSample: (frameIntervalSec = 0.5) =>
+    request<VideoJob>(`/api/elim/jobs/demo-sample?frame_interval_sec=${frameIntervalSec}`, {
+      method: "POST",
+    }),
+  listElimJobs: () => request<VideoJob[]>("/api/elim/jobs"),
+  getElimJobPerformance: (jobId: string) =>
+    request<JobPerformanceSummary>(`/api/elim/jobs/${jobId}/performance`),
+  listElimObservations: (params: { video_job_id?: string; player_search?: string }) => {
+    const qs = new URLSearchParams();
+    if (params.video_job_id) qs.set("video_job_id", params.video_job_id);
+    if (params.player_search) qs.set("player_search", params.player_search);
+    return request<ScoreObservation[]>(`/api/elim/observations?${qs.toString()}`);
+  },
+  getElimJobLogs: (jobId: string) =>
+    request<ElimRecognitionLog[]>(`/api/elim/jobs/${jobId}/logs`),
+  elimExportUrl: (
+    format: "csv" | "xlsx",
+    params: { video_job_id?: string; player_search?: string }
+  ) => {
+    const qs = new URLSearchParams({ format });
+    if (params.video_job_id) qs.set("video_job_id", params.video_job_id);
+    if (params.player_search) qs.set("player_search", params.player_search);
+    return `${API_BASE}/api/elim/export?${qs.toString()}`;
   },
 };

@@ -1,18 +1,26 @@
 from datetime import datetime, timezone
 from enum import Enum
+import uuid
 from sqlalchemy import (
     Boolean,
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     JSON,
     String,
     Text,
+    UniqueConstraint,
+    Uuid,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+
+
+def new_uuid() -> str:
+    return str(uuid.uuid4())
 
 
 def utcnow() -> datetime:
@@ -234,3 +242,110 @@ class ProcessingLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     video_source: Mapped[VideoSource] = relationship(back_populates="logs")
+
+
+# ---------------------------------------------------------------------------
+# PUBG/BGMI Upper-Left Elimination Panel & Supabase Persistence Models (UUID)
+# ---------------------------------------------------------------------------
+
+
+class VideoJob(Base):
+    __tablename__ = "video_jobs"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    video_filename: Mapped[str] = mapped_column(String(255))
+    storage_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    source_type: Mapped[str] = mapped_column(String(32), default="upload")
+    video_duration: Mapped[float | None] = mapped_column(Float, nullable=True)
+    video_resolution: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    processing_status: Mapped[str] = mapped_column(String(32), default="Pending", index=True)
+    progress_pct: Mapped[float] = mapped_column(Float, default=0.0)
+    frame_interval_sec: Mapped[float] = mapped_column(Float, default=1.5)
+    roi_config: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    total_frames_processed: Mapped[int] = mapped_column(Integer, default=0)
+    total_panels_detected: Mapped[int] = mapped_column(Integer, default=0)
+    duplicate_observations_prevented: Mapped[int] = mapped_column(Integer, default=0)
+    unreadable_player_names_count: Mapped[int] = mapped_column(Integer, default=0)
+    processing_duration_sec: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    score_observations: Mapped[list["ScoreObservation"]] = relationship(
+        back_populates="video_job", cascade="all, delete-orphan"
+    )
+    player_observations: Mapped[list["PlayerObservation"]] = relationship(
+        back_populates="video_job", cascade="all, delete-orphan"
+    )
+    recognition_logs: Mapped[list["RecognitionLog"]] = relationship(
+        back_populates="video_job", cascade="all, delete-orphan"
+    )
+
+
+class ScoreObservation(Base):
+    __tablename__ = "score_observations"
+    __table_args__ = (
+        UniqueConstraint("video_job_id", "frame_number", name="uq_score_obs_job_frame"),
+        UniqueConstraint("video_job_id", "video_timestamp", name="uq_score_obs_job_timestamp"),
+        Index("ix_score_observations_job_ts", "video_job_id", "video_timestamp"),
+    )
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    video_job_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("video_jobs.id", ondelete="CASCADE"), index=True
+    )
+    video_timestamp: Mapped[float] = mapped_column(Float)
+    frame_number: Mapped[int] = mapped_column(Integer)
+    team_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    team_eliminations: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    panel_detected: Mapped[bool] = mapped_column(Boolean, default=True)
+    overall_confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    raw_ocr_output: Mapped[dict] = mapped_column(JSON, default=dict)
+    cropped_image_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    roi_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    video_job: Mapped[VideoJob] = relationship(back_populates="score_observations")
+    players: Mapped[list["PlayerObservation"]] = relationship(
+        back_populates="observation", cascade="all, delete-orphan"
+    )
+
+
+class PlayerObservation(Base):
+    __tablename__ = "player_observations"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    observation_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("score_observations.id", ondelete="CASCADE"), index=True
+    )
+    video_job_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("video_jobs.id", ondelete="CASCADE"), index=True
+    )
+    player_name: Mapped[str] = mapped_column(String(128), index=True)
+    individual_eliminations: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    player_name_confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    elimination_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    raw_player_text: Mapped[str] = mapped_column(String(255))
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    observation: Mapped[ScoreObservation] = relationship(back_populates="players")
+    video_job: Mapped[VideoJob] = relationship(back_populates="player_observations")
+
+
+class RecognitionLog(Base):
+    __tablename__ = "recognition_logs"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    video_job_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("video_jobs.id", ondelete="CASCADE"), index=True
+    )
+    frame_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    video_timestamp: Mapped[float | None] = mapped_column(Float, nullable=True)
+    processing_status: Mapped[str] = mapped_column(String(64))
+    error_details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    video_job: Mapped[VideoJob] = relationship(back_populates="recognition_logs")
